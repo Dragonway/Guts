@@ -48,6 +48,7 @@ target_compile_definitions(directx_example PRIVATE
 )
 
 target_precompile_headers(directx_example PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.h")
+target_include_directories(directx_example PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 if(MSVC)
     target_compile_options(directx_example PRIVATE /W4 /permissive- /utf-8)
