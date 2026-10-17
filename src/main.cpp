@@ -43,10 +43,9 @@ LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 void ParseCmdArgs()
 {
     int argc;
-    wchar_t **argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+    wchar_t** argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
 
-    for (auto i = 0; i < argc; ++i)
-    {
+    for (auto i = 0; i < argc; ++i) {
         if (::wcscmp(argv[i], L"-w") == 0 || ::wcscmp(argv[i], L"--width") == 0)
             g_ClientWidth = ::wcstol(argv[++i], nullptr, 10);
 
@@ -71,7 +70,7 @@ void EnableDebugLayer()
 #endif
 }
 
-void RegisterWindowClass(HINSTANCE hInst, const wchar_t *windowClassName)
+void RegisterWindowClass(HINSTANCE hInst, const wchar_t* windowClassName)
 {
     // register a window class for creating out render window with
     WNDCLASSEXW windowClass = {};
@@ -93,7 +92,7 @@ void RegisterWindowClass(HINSTANCE hInst, const wchar_t *windowClassName)
     SANITY_CHECK(atom > 0);
 }
 
-HWND CreateWindow(const wchar_t *windowClassName, HINSTANCE hInst, const wchar_t *windowTitle, uint32_t width, uint32_t height)
+HWND CreateWindow(const wchar_t* windowClassName, HINSTANCE hInst, const wchar_t* windowTitle, uint32_t width, uint32_t height)
 {
     int screenWidth = ::GetSystemMetrics(SM_CXSCREEN);
     int screenHeight = ::GetSystemMetrics(SM_CYSCREEN);
@@ -139,16 +138,12 @@ ComPtr<IDXGIAdapter4> GetAdapter(bool useWarp)
     ComPtr<IDXGIAdapter1> dxgiAdapter1;
     ComPtr<IDXGIAdapter4> dxgiAdapter4;
 
-    if (useWarp)
-    {
+    if (useWarp) {
         WIN_CALL(dxgiFactory->EnumWarpAdapter(IID_PPV_ARGS(&dxgiAdapter1)));
         WIN_CALL(dxgiAdapter1.As(&dxgiAdapter4));
-    }
-    else
-    {
+    } else {
         SIZE_T maxDedicatedVideoMemory = 0;
-        for (UINT i = 0; dxgiFactory->EnumAdapters1(i, &dxgiAdapter1) != DXGI_ERROR_NOT_FOUND; ++i)
-        {
+        for (UINT i = 0; dxgiFactory->EnumAdapters1(i, &dxgiAdapter1) != DXGI_ERROR_NOT_FOUND; ++i) {
             DXGI_ADAPTER_DESC1 dxgiAdapterDesc1;
             dxgiAdapter1->GetDesc1(&dxgiAdapterDesc1);
 
@@ -158,8 +153,7 @@ ComPtr<IDXGIAdapter4> GetAdapter(bool useWarp)
                 continue;
 
             if (SUCCEEDED(D3D12CreateDevice(dxgiAdapter1.Get(), D3D_FEATURE_LEVEL_11_0, __uuidof(ID3D12Device), nullptr)) &&
-                dxgiAdapterDesc1.DedicatedVideoMemory > maxDedicatedVideoMemory)
-            {
+                dxgiAdapterDesc1.DedicatedVideoMemory > maxDedicatedVideoMemory) {
                 maxDedicatedVideoMemory = dxgiAdapterDesc1.DedicatedVideoMemory;
                 WIN_CALL(dxgiAdapter1.As(&dxgiAdapter4));
             }
@@ -177,8 +171,7 @@ ComPtr<ID3D12Device2> CreateDevice(ComPtr<IDXGIAdapter4> adapter)
 #if defined(_DEBUG)
     // enable debug messages
     ComPtr<ID3D12InfoQueue> infoQueue;
-    if (SUCCEEDED(d3d12Device2.As(&infoQueue)))
-    {
+    if (SUCCEEDED(d3d12Device2.As(&infoQueue))) {
         infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, TRUE);
         infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, TRUE);
         infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_WARNING, TRUE);
@@ -241,15 +234,12 @@ bool CheckTearingSupport()
     // this is to enable the graphics debugging tools which will not support the 1.5 factory interface until a future update
     // (they probably support now)
     ComPtr<IDXGIFactory4> factory4;
-    if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory4))))
-    {
+    if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory4)))) {
         ComPtr<IDXGIFactory5> factory5;
-        if (SUCCEEDED(factory4.As(&factory5)))
-        {
+        if (SUCCEEDED(factory4.As(&factory5))) {
             if (FAILED(factory5->CheckFeatureSupport(
                     DXGI_FEATURE_PRESENT_ALLOW_TEARING,
-                    &allowTearing, sizeof(allowTearing))))
-            {
+                    &allowTearing, sizeof(allowTearing)))) {
                 allowTearing = FALSE;
             }
         }
@@ -317,8 +307,7 @@ void UpdateRenderTargetViews(ComPtr<ID3D12Device2> device, ComPtr<IDXGISwapChain
     auto rtvDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
     CD3DX12_CPU_DESCRIPTOR_HANDLE rtvHandle{descriptorHeap->GetCPUDescriptorHandleForHeapStart()};
 
-    for (int i = 0; i < NUM_FRAMES; ++i, rtvHandle.Offset(rtvDescriptorSize))
-    {
+    for (int i = 0; i < NUM_FRAMES; ++i, rtvHandle.Offset(rtvDescriptorSize)) {
         ComPtr<ID3D12Resource> backBuffer;
         WIN_CALL(swapChain->GetBuffer(i, IID_PPV_ARGS(&backBuffer)));
 
@@ -363,7 +352,7 @@ HANDLE CreateEventHandle()
     return fenceEvent;
 }
 
-uint64_t Signal(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fence, uint64_t &fenceValue)
+uint64_t Signal(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fence, uint64_t& fenceValue)
 {
     uint64_t fenceValueForSignal = ++fenceValue;
     WIN_CALL(commandQueue->Signal(fence.Get(), fenceValueForSignal));
@@ -373,14 +362,13 @@ uint64_t Signal(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fen
 
 void WaitForFenceValue(ComPtr<ID3D12Fence> fence, uint64_t fenceValue, HANDLE fenceEvent, std::chrono::milliseconds duration = std::chrono::milliseconds::max())
 {
-    if (fence->GetCompletedValue() < fenceValue)
-    {
+    if (fence->GetCompletedValue() < fenceValue) {
         WIN_CALL(fence->SetEventOnCompletion(fenceValue, fenceEvent));
         ::WaitForSingleObject(fenceEvent, static_cast<DWORD>(duration.count()));
     }
 }
 
-void Flush(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fence, uint64_t &fenceValue, HANDLE fenceEvent)
+void Flush(ComPtr<ID3D12CommandQueue> commandQueue, ComPtr<ID3D12Fence> fence, uint64_t& fenceValue, HANDLE fenceEvent)
 {
     uint64_t fenceValueForSignal = Signal(commandQueue, fence, fenceValue);
     WaitForFenceValue(fence, fenceValueForSignal, fenceEvent);
@@ -400,8 +388,7 @@ void Update()
 
     elapsedSec += deltaTime.count() * 1e-9;
 
-    if (elapsedSec > 1.0)
-    {
+    if (elapsedSec > 1.0) {
         char buffer[500];
         auto fps = frameCounter / elapsedSec;
         std::snprintf(buffer, 500, "FPS: %f\n", fps);
@@ -446,7 +433,7 @@ void Render()
 
         WIN_CALL(g_CommandList->Close());
 
-        ID3D12CommandList *const commandLists[] = {
+        ID3D12CommandList* const commandLists[] = {
             g_CommandList.Get()};
         g_CommandQueue->ExecuteCommandLists(_countof(commandLists), commandLists);
 
@@ -464,8 +451,7 @@ void Render()
 
 void Resize(uint32_t width, uint32_t height)
 {
-    if (g_ClientWidth != width || g_ClientHeight != height)
-    {
+    if (g_ClientWidth != width || g_ClientHeight != height) {
         // don't allow 0 size swap chain back buffers
         g_ClientWidth = std::max(1u, width);
         g_ClientHeight = std::max(1u, height);
@@ -473,8 +459,7 @@ void Resize(uint32_t width, uint32_t height)
         // flush the GPU queue to make sure the swap chain's back buffers are not being referenced by an in-flight command list
         Flush(g_CommandQueue, g_Fence, g_FenceValue, g_FenceEvent);
 
-        for (int i = 0; i < NUM_FRAMES; ++i)
-        {
+        for (int i = 0; i < NUM_FRAMES; ++i) {
             // any references to the back buffers must be released before the swap chain can be resized
             g_BackBuffers[i].Reset();
             g_FrameFenceValues[i] = g_FrameFenceValues[g_CurrentBackBufferIndex];
@@ -497,12 +482,10 @@ void Resize(uint32_t width, uint32_t height)
 
 void SetFullscreen(bool fullscreen)
 {
-    if (g_Fullscreen != fullscreen)
-    {
+    if (g_Fullscreen != fullscreen) {
         g_Fullscreen = fullscreen;
 
-        if (g_Fullscreen)
-        {
+        if (g_Fullscreen) {
             // store the current window dimensions so they can be restored when switching out of fullscreen state
             ::GetWindowRect(g_hWnd, &g_WindowRect);
 
@@ -527,9 +510,7 @@ void SetFullscreen(bool fullscreen)
                 monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top,
                 SWP_FRAMECHANGED | SWP_NOACTIVATE);
             ::ShowWindow(g_hWnd, SW_MAXIMIZE);
-        }
-        else
-        {
+        } else {
             // restore all the window decorators
             ::SetWindowLong(g_hWnd, GWL_STYLE, WS_OVERLAPPEDWINDOW);
             ::SetWindowPos(
@@ -547,66 +528,56 @@ void SetFullscreen(bool fullscreen)
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
-    if (g_isInitialized)
-    {
-        switch (message)
-        {
-        case WM_PAINT:
-            Update();
-            Render();
-            break;
-
-        case WM_SYSKEYDOWN:
-        case WM_KEYDOWN:
-        {
-            bool alt = (::GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
-
-            switch (wParam)
-            {
-            case 'V':
-                g_VSync = !g_VSync;
+    if (g_isInitialized) {
+        switch (message) {
+            case WM_PAINT:
+                Update();
+                Render();
                 break;
-            case VK_ESCAPE:
+
+            case WM_SYSKEYDOWN:
+            case WM_KEYDOWN: {
+                bool alt = (::GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+
+                switch (wParam) {
+                    case 'V':
+                        g_VSync = !g_VSync;
+                        break;
+                    case VK_ESCAPE:
+                        ::PostQuitMessage(0);
+                        break;
+                    case VK_RETURN:
+                        if (alt) {
+                            case VK_F11:
+                                SetFullscreen(!g_Fullscreen);
+                        }
+                        break;
+                }
+            } break;
+
+            // the default window procedure will play a system notification sound
+            // when pressing the Alt+Enter keyboard combination if this message is not handled
+            case WM_SYSCHAR:
+                break;
+
+            case WM_SIZE: {
+                RECT clientRect = {};
+                ::GetClientRect(g_hWnd, &clientRect);
+
+                int width = clientRect.right - clientRect.left;
+                int height = clientRect.bottom - clientRect.top;
+
+                Resize(width, height);
+            } break;
+
+            case WM_DESTROY:
                 ::PostQuitMessage(0);
                 break;
-            case VK_RETURN:
-                if (alt)
-                {
-                case VK_F11:
-                    SetFullscreen(!g_Fullscreen);
-                }
-                break;
-            }
+
+            default:
+                return ::DefWindowProcW(hWnd, message, wParam, lParam);
         }
-        break;
-
-        // the default window procedure will play a system notification sound
-        // when pressing the Alt+Enter keyboard combination if this message is not handled
-        case WM_SYSCHAR:
-            break;
-
-        case WM_SIZE:
-        {
-            RECT clientRect = {};
-            ::GetClientRect(g_hWnd, &clientRect);
-
-            int width = clientRect.right - clientRect.left;
-            int height = clientRect.bottom - clientRect.top;
-
-            Resize(width, height);
-        }
-        break;
-
-        case WM_DESTROY:
-            ::PostQuitMessage(0);
-            break;
-
-        default:
-            return ::DefWindowProcW(hWnd, message, wParam, lParam);
-        }
-    }
-    else
-    {
+    } else {
         return ::DefWindowProcW(hWnd, message, wParam, lParam);
     }
 
@@ -621,7 +592,7 @@ int CALLBACK wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdL
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     // window class name, used for registering / creatin the window
-    const wchar_t *windowClassName = L"DXD12WindowClass";
+    const wchar_t* windowClassName = L"DXD12WindowClass";
     ParseCmdArgs();
 
     EnableDebugLayer();
@@ -658,10 +629,8 @@ int CALLBACK wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdL
     ::ShowWindow(g_hWnd, SW_SHOW);
 
     MSG msg = {};
-    while (msg.message != WM_QUIT)
-    {
-        if (::PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
-        {
+    while (msg.message != WM_QUIT) {
+        if (::PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
             ::TranslateMessage(&msg);
             ::DispatchMessage(&msg);
         }
